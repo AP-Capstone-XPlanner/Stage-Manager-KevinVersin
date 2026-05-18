@@ -1,0 +1,10 @@
+### 模拟前端把“椅子A”拖拽到了新坐标 (10.5, 20.0, 0.0)
+POST http://localhost:8080/api/stage/update
+Content-Type: application/json
+
+{
+  "name": "椅子A",
+  "x": 10.5,
+  "y": 20.0,
+  "z": 0.0
+}
