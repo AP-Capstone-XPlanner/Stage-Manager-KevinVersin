@@ -25,58 +25,83 @@ public class AStarPathfinder {
         return minNode; // 把这个最优的节点返回出去，作为 AI 的下一步
     }
     public ArrayList<Node> findPath(int[][] map, int startX, int startY, int endX, int endY) {
-        int[] dx = {0, 0, -1, 1};
-        int[] dy = {-1, 1, 0, 0};
+        // 🚀 1. 扩充雷达：前 4 个是上下左右，后 4 个是左上、右上、左下、右下
+        int[] dx = {0, 0, -1, 1, -1, 1, -1, 1};
+        int[] dy = {-1, 1, 0, 0, -1, -1, 1, 1};
 
-        // 每次寻路前，确保清理干净上一次的残留缓存
         openList.clear();
         closedList.clear();
 
         Node startNode = new Node(startX, startY);
+        // 起点初始化时 G 值为 0
+        startNode.setG(0);
         openList.add(startNode);
 
         while (!openList.isEmpty()) {
-            // 1. 挑出最优潜力股
             Node currentNode = getMinFNode();
 
-            // 【修正一】：用坐标判断是否到达终点
             if (currentNode.getX() == endX && currentNode.getY() == endY) {
-                // 【修正二】：顺藤摸瓜，通过 parent 倒推整条路线
                 ArrayList<Node> finalPath = new ArrayList<>();
                 Node temp = currentNode;
                 while (temp != null) {
-                    finalPath.add(0, temp); // 每次都插到最前面（Index 0），这样倒序就自动变成正序了！
-                    temp = temp.parent; // 走向带它来的那个爸爸节点
+                    finalPath.add(0, temp);
+                    temp = temp.parent;
                 }
-                return finalPath; // 成功把整条 3D 轨迹列表返回给组员！
+                return finalPath;
             }
 
-            // 2. 标记为已踩过（移出待办，加入已探索）
             openList.remove(currentNode);
             closedList.add(currentNode);
 
-            // 3. 遍历邻居
-            for (int i = 0; i < 4; i++) {
+            // 🚀 2. 雷达扫描范围从 4 扩大到 8！
+            for (int i = 0; i < 8; i++) {
                 int nx = currentNode.getX() + dx[i];
                 int ny = currentNode.getY() + dy[i];
 
-                // 假设地图是 10x10（实际可以根据 map.length 和 map[0].length 动态获取）
                 if (nx < 0 || nx >= map.length || ny < 0 || ny >= map[0].length) continue;
                 if (map[nx][ny] == 1) continue;
+
+                // 🛡️ 3. 物理学防穿模护盾（防切角）
+                // 如果当前正在尝试走斜线 (i >= 4)
+                if (i >= 4) {
+                    // 检查它旁边的两个直角格子是不是墙。如果是，说明这里是个“夹角缝隙”，不能硬挤！
+                    if (map[currentNode.getX()][ny] == 1 || map[nx][currentNode.getY()] == 1) {
+                        continue;
+                    }
+                }
 
                 Node neighbor = new Node(nx, ny);
                 if (closedList.contains(neighbor)) continue;
 
+                // 🚀 4. 几何物理距离的真实代价换算
+                // 直走代价为 10，斜走代价为 14 (约等于 10 * 根号2)
+                int moveCost = (i < 4) ? 10 : 14;
+
                 if (!openList.contains(neighbor)) {
-                    neighbor.parent = currentNode; // 这一步就是顺藤摸瓜的纽带！
-                    neighbor.setG(currentNode.getG() + 1);
-                    neighbor.setH(Math.abs(nx - endX) + Math.abs(ny - endY));
+                    neighbor.parent = currentNode;
+                    neighbor.setG(currentNode.getG() + moveCost);
+
+                    // 因为 G 值放大了 10 倍，启发函数 H 也必须同步放大 10 倍，否则 AI 会变成“无头苍蝇”
+                    neighbor.setH((Math.abs(nx - endX) + Math.abs(ny - endY)) * 10);
                     neighbor.setF(neighbor.getG() + neighbor.getH());
 
                     openList.add(neighbor);
                 }
+                // 【进阶补丁】：如果你发现已经存在的节点，有一条更近的路（G值更小），则更新它
+                else {
+                    for (Node n : openList) {
+                        if (n.getX() == nx && n.getY() == ny) {
+                            if (currentNode.getG() + moveCost < n.getG()) {
+                                n.setG(currentNode.getG() + moveCost);
+                                n.setF(n.getG() + n.getH());
+                                n.parent = currentNode;
+                            }
+                            break;
+                        }
+                    }
+                }
             }
         }
-        return null; // 翻遍了地图，说明路被道具完全堵死了
+        return null;
     }
 }
