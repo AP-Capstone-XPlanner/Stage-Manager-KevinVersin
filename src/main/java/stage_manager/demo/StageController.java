@@ -44,4 +44,34 @@ public class StageController {
 
         return "找不到名为 [" + updatedProp.getName() + "] 的道具";
     }
+
+    @PostMapping("/api/stage/path")
+    public ArrayList<Node> calculatePath(@RequestBody PathRequest request) {
+        int[][] map = new int[30][30]; // 默认全是 0 (空地)
+
+        // 👇 新增：遍历前端发来的障碍物，把它们在地图上“涂黑”设为 1
+        if (request.getObstacles() != null) {
+            for (int[] obs : request.getObstacles()) {
+                int obsX = obs[0];
+                int obsY = obs[1];
+                // 加一层安全防护，防止坐标越界导致程序崩溃
+                if (obsX >= 0 && obsX < 30 && obsY >= 0 && obsY < 30) {
+                    map[obsX][obsY] = 1; // 1 代表墙壁/障碍物！
+                }
+            }
+        }
+
+        AStarPathfinder pathfinder = new AStarPathfinder();
+        // 3. 开始计算路径！
+        ArrayList<Node> path = pathfinder.findPath(
+                map,
+                request.getStartX(),
+                request.getStartY(),
+                request.getEndX(),
+                request.getEndY()
+        );
+
+        // 4. Spring Boot 会自动把这个 ArrayList 转换成 JSON 数组发给前端
+        return pathfinder.findPath(map, request.getStartX(), request.getStartY(), request.getEndX(), request.getEndY());
+    }
 }

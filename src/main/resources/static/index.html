@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="icon" href="data:;base64,=">
+    <meta charset="UTF-8">
+    <title>Stage Manager 3D 舞台总控系统</title>
+    <style>
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #1a1a1a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+
+        /* 🎭 控制台面板 */
+        #ui-panel {
+            position: absolute; top: 20px; left: 20px; width: 240px;
+            background: rgba(30, 30, 30, 0.85); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1); color: #fff;
+            padding: 20px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            z-index: 10; transition: all 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+        }
+
+        /* 📉 折叠隐藏状态样式 */
+        #ui-panel.collapsed {
+            left: -240px; /* 整个面板缩进屏幕左边 */
+        }
+
+        /* 🏷️ 折叠触发小标签 */
+        #toggle-ui {
+            position: absolute; top: 20px; left: 20px; width: 35px; height: 35px;
+            background: #333; color: white; border: 1px solid #555; border-radius: 6px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 18px; z-index: 11; transition: all 0.3s;
+        }
+        #toggle-ui:hover { background: #444; }
+
+        #ui-panel h2 { margin: 0 0 15px 0; font-size: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 10px; position: relative; }
+
+        /* 面板内部的右上角小减号 */
+        #btn-minimize { position: absolute; right: 0; top: -2px; cursor: pointer; color: #aaa; font-size: 18px; }
+        #btn-minimize:hover { color: #ff4d4d; }
+
+        #ui-panel h3 { font-size: 12px; color: #aaa; margin: 12px 0 6px 0; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* 输入框样式 */
+        .input-group { display: flex; gap: 8px; margin-bottom: 10px; }
+        .input-group input { width: 100%; padding: 6px; background: #222; border: 1px solid #444; color: white; border-radius: 4px; text-align: center; }
+        /* 🌟 新增：全宽输入框样式 */
+        .input-full {
+            width: 100%; padding: 10px; margin-bottom: 12px;
+            background: rgba(255,255,255,0.05); border: 1px solid #444;
+            border-radius: 4px; color: #fff; box-sizing: border-box;
+        }
+
+        /* 🌟 新增：颜色选择器组 */
+        .color-picker-group {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 15px;
+            font-size: 13px; color: #ccc;
+        }
+        input[type="color"] {
+            border: none; width: 40px; height: 25px; border-radius: 4px;
+            cursor: pointer; background: none;
+        }
+
+        .btn {
+            width: 100%; padding: 10px; margin-bottom: 8px; background: #444; color: white;
+            border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold;
+            transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .btn:hover { background: #555; transform: translateY(-1px); }
+        .btn-primary { background: #007bff; }
+        .btn-primary:hover { background: #0056b3; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+    /* 📡 右上角坐标雷达面板 */
+        #coord-panel {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(10, 10, 10, 0.85); backdrop-filter: blur(8px);
+            border: 1px solid #00ff00; border-radius: 8px;
+            padding: 12px 20px; color: #fff; font-size: 13px;
+            text-align: center; box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+            z-index: 10; display: none; /* 默认隐藏，选中道具时再弹出来 */
+            pointer-events: none; /* 防止挡住鼠标点击 */
+            transition: all 0.3s ease;
+        }
+        #coord-panel span {
+            display: block; font-size: 20px; color: #00ff00;
+            font-family: monospace; font-weight: bold; margin-top: 6px;
+        }
+    </style>
+
+    <script type="importmap">
+        {
+          "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+          }
+        }
+    </script>
+</head>
+<body>
+
+<button id="toggle-ui" style="display: none;">☰</button>
+
+<div id="canvas-container"></div>
+
+<div id="coord-panel">
+    📍 当前选中目标
+    <span id="coord-text">X: 0.0 | Z: 0.0</span>
+    <button id="btnDeleteMesh" style="margin-top: 8px; width: 100%; background: #c0392b; color: white; border: none; padding: 6px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: bold;">❌ 销毁该道具 (按 Delete 键)</button>
+</div>
+
+<div id="ui-panel">
+    <h2>🎭 舞台控制台 <span id="btn-minimize">—</span></h2>
+
+    <h3>📐 舞台物理大小 (米)</h3>
+    <div class="input-group">
+        <input type="number" id="stageWidth" value="30" placeholder="宽(X)">
+        <input type="number" id="stageLength" value="30" placeholder="深(Z)">
+    </div>
+    <button class="btn" id="btnUpdateStage">📐 重设舞台尺寸</button>
+
+    <h3>🧰 生成自定义道具 <span style="font-size: 11px; color: #888; font-weight: normal;">(舞台 1 格 = 1 米)</span></h3>
+
+    <input type="text" id="propName" placeholder="输入道具名称 (如: 主音响-左)" class="input-full">
+
+    <div class="input-group">
+        <input type="number" id="propW" value="1.0" min="0.1" step="0.1" placeholder="宽 X">
+        <input type="number" id="propH" value="1.0" min="0.1" step="0.1" placeholder="高 Y">
+        <input type="number" id="propD" value="1.0" min="0.1" step="0.1" placeholder="深 Z">
+    </div>
+
+    <div class="color-picker-group">
+        <label for="propColor">材质颜色:</label>
+        <input type="color" id="propColor" value="#888888">
+    </div>
+
+    <button class="btn btn-primary" id="btnSpawnCustom">✨ 凭空生成该道具</button>
+
+    <h3>🚀 鱼叉编排航路点</h3>
+    <button class="btn btn-primary" id="btnRecordWaypoint">📍 记录当前位置点</button>
+    <button class="btn btn-success" id="btnRunAnimation">▶️ 一键运行自动走位</button>
+
+    <h3 style="border-top: 1px solid #333; padding-top: 15px; margin-top: 15px;">💾 舞台存档管理</h3>
+
+    <div class="input-group" style="margin-bottom: 8px;">
+        <button class="btn" id="btnSaveStage" style="background: #8e44ad; width: 100%;">💾 保存当前舞台快照</button>
+    </div>
+
+    <div class="input-group" style="display: flex; gap: 5px;">
+        <select id="archiveSelect" class="input-full" style="flex: 2; margin-bottom: 0;">
+            <option value="">正在读取服务器档案...</option>
+        </select>
+        <button class="btn" id="btnLoadStage" style="background: #2980b9; flex: 1; padding: 10px 5px;">📂 载入</button>
+        <button class="btn" id="btnDeleteArchive" style="background: #c0392b; flex: 1; padding: 10px 5px;" title="从服务器硬盘永久删除该文件">🗑️ 删除</button>
+    </div>
+
+
+</div>
+
+<script type="module" src="js/main.js"></script>
+
+</body>
+</html>
