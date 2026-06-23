@@ -25,7 +25,7 @@ public class AStarPathfinder {
         return minNode; // 把这个最优的节点返回出去，作为 AI 的下一步
     }
     public ArrayList<Node> findPath(int[][] map, int startX, int startY, int endX, int endY) {
-        // 🚀 1. 扩充雷达：前 4 个是上下左右，后 4 个是左上、右上、左下、右下
+        //1. 扩充雷达：前 4 个是上下左右，后 4 个是左上、右上、左下、右下
         int[] dx = {0, 0, -1, 1, -1, 1, -1, 1};
         int[] dy = {-1, 1, 0, 0, -1, -1, 1, 1};
 
@@ -53,7 +53,7 @@ public class AStarPathfinder {
             openList.remove(currentNode);
             closedList.add(currentNode);
 
-            // 🚀 2. 雷达扫描范围从 4 扩大到 8！
+            //2. 雷达扫描范围从 4 扩大到 8！
             for (int i = 0; i < 8; i++) {
                 int nx = currentNode.getX() + dx[i];
                 int ny = currentNode.getY() + dy[i];
@@ -61,7 +61,7 @@ public class AStarPathfinder {
                 if (nx < 0 || nx >= map.length || ny < 0 || ny >= map[0].length) continue;
                 if (map[nx][ny] == 1) continue;
 
-                // 🛡️ 3. 物理学防穿模护盾（防切角）
+                //3. 物理学防穿模护盾（防切角）
                 // 如果当前正在尝试走斜线 (i >= 4)
                 if (i >= 4) {
                     // 检查它旁边的两个直角格子是不是墙。如果是，说明这里是个“夹角缝隙”，不能硬挤！
@@ -73,7 +73,7 @@ public class AStarPathfinder {
                 Node neighbor = new Node(nx, ny);
                 if (closedList.contains(neighbor)) continue;
 
-                // 🚀 4. 几何物理距离的真实代价换算
+                //4. 几何物理距离的真实代价换算
                 // 直走代价为 10，斜走代价为 14 (约等于 10 * 根号2)
                 int moveCost = (i < 4) ? 10 : 14;
 
